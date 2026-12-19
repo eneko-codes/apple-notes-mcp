@@ -314,9 +314,9 @@ struct ToolContractTests {
             tools: NoteTools(store: store, calendar: Fixtures.calendar, settleLimit: .zero), log: lines.append)
         let arguments = #"{"id":"n1","expected_name":"Tide tables","confirm":true}"#
         _ = await handler.respond(
-            to: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"notes_delete","arguments":\#(arguments)}}"#)
+            to: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"notes_delete","arguments":\#(arguments)}}"#)
         _ = await handler.respond(
-            to: #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"notes_search","arguments":{"query":"olives"}}}"#)
+            to: #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"notes_search","arguments":{"query":"olives"}}}"#)
         let all = lines.all
         #expect(all.count == 3)
         #expect(all[0].contains("\"phase\":\"begin\"") && all[0].contains("Tide tables"))
@@ -334,7 +334,7 @@ struct ToolContractTests {
         let handler = NotesMCPServer.handler(
             tools: NoteTools(store: store, calendar: Fixtures.calendar, settleLimit: .zero), log: lines.append)
         let wrong = await handler.respond(
-            to: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"notes_delete","arguments":{"id":"n1","expected_name":"Tide tables","confirm":false}}}"#)
+            to: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"notes_delete","arguments":{"id":"n1","expected_name":"Tide tables","confirm":false}}}"#)
         #expect(try #require(wrong).contains("confirm=true"))
         #expect(store.calls.isEmpty)
         #expect(lines.all.last?.contains("\"outcome\":\"failed\"") == true)
