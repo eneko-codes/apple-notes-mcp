@@ -16,7 +16,7 @@ There is no tool that moves a folder, and none may be added: moving a folder by 
 
 `SdefTests` compares every class, property, access, type, enumerator and command code in `NotesDictionary.swift` with the installed dictionary, and fails when a property of the dictionary has no tool.
 
-The server has no logic over Notes' data: search is a `whose` filter that Notes evaluates (`NoteFilter.test`), folders have no paths, and Notes offers no way to add to a note, so `notes_update` replaces the whole body.
+The server has no logic over Notes' data: search is a `whose` filter that Notes evaluates (`NoteFilter.test`), folders have no paths, and Notes offers no way to add to a note, so `notes_replace_body` replaces the whole body.
 
 ## Apple events
 
@@ -28,7 +28,7 @@ An object is addressed by `whose id` first and by `identified` after, and a prop
 
 An attachment is deleted through its note (`attachment id X of note id Y`); through the application it fails with -10000. Notes lists an attachment of a note twice, so ids are counted once.
 
-Notes shows an attachment made by `make` twice on screen, with one id, and two object characters in the plain text; the server keeps one row per id and says so in the tool's description and receipt.
+Notes shows an attachment made by `make` twice on screen, with one id, and two object characters in the plain text; the server keeps one row per id and says so in the receipt.
 
 A folder whose name cannot be read is left out of a listing and counted, never the cause of the whole page failing.
 
@@ -42,4 +42,4 @@ After a write the tools read the object again until it shows the change, for at 
 
 - Three files carry the version and must agree: `extension/manifest.json`, `NotesMCPServer.version` and `CFBundleShortVersionString` in `Resources/Info.plist`. `VersionTests` checks it.
 - The README's tool table and the manifest's tool list quote the first paragraph of each tool's description, and `VersionTests` checks the README.
-- Page and width bounds are constants in `ToolCatalog` and `Configuration`; descriptions quote them by interpolation, and `BoundsTests` holds every bound and notice.
+- Page and width bounds are constants in `ToolCatalog` and `Configuration`; schemas and notices quote them by interpolation, and `BoundsTests` holds every bound and notice.

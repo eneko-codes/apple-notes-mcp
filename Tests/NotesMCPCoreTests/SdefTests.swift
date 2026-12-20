@@ -86,14 +86,22 @@ struct SdefTests {
         #expect(format.cases.contains { $0.name == "native format" && $0.code == NotesTerms.nativeFormat.description })
     }
 
+    private func shownFields() throws -> String {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources/NotesMCPCore")
+        return try ["Format.swift", "Dispatch.swift"].map {
+            try String(contentsOf: sources.appending(path: $0), encoding: .utf8)
+        }.joined(separator: "\n")
+    }
+
     @Test("Every non-hidden property of the dictionary's classes is exposed by a tool, or named here as left out")
     func nothingIsLeftOut() throws {
         let sdef = try dictionary()
         let answered: [String: String] = ["plaintext": "text"]
         let text = ToolCatalog.all().map { tool -> String in
             let arguments = (tool.inputSchema.objectValue?["properties"]?.objectValue ?? [:]).keys.joined(separator: " ")
-            return (tool.description ?? "") + " " + arguments
-        }.joined(separator: "\n")
+            return arguments
+        }.joined(separator: "\n") + "\n" + (try shownFields())
         var missing: [String] = []
         for owner in ["application", "account", "folder", "note", "attachment"] {
             for declaring in sdef.chain(of: owner) {

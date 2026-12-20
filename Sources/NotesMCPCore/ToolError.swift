@@ -7,6 +7,7 @@ public enum ToolError: Error, Equatable {
     case badDate(argument: String, value: String)
     case unknownTool(String)
     case unknownArgument(name: String, tool: String, taken: [String])
+    case argumentOfAnotherTool(name: String, tool: String, other: String)
     case notFound(kind: String, id: String)
     case notePasswordProtected(name: String, action: String)
     case confirmationRequired(action: String, consequence: String)
@@ -17,7 +18,6 @@ public enum ToolError: Error, Equatable {
     case noFreeName(name: String)
     case notApplied(what: String)
     case nameMismatch(kind: String, expected: String, present: String)
-    case replacementNeedsName
     case folderNameTaken(name: String)
     case notesEventFailed(number: Int, text: String, timedOut: Bool, mayHaveChanged: Bool)
     case readFailed(property: String, number: Int, detail: String?)
@@ -58,6 +58,9 @@ public enum ToolError: Error, Equatable {
         case .unknownArgument(let name, let tool, let taken):
             let list = taken.isEmpty ? "It takes no arguments." : "It takes: \(taken.joined(separator: ", "))."
             return "'\(ToolStandard.echo(name))' is not an argument of \(tool). \(list)"
+
+        case .argumentOfAnotherTool(let name, let tool, let other):
+            return "'\(ToolStandard.echo(name))' is not an argument of \(tool): that act is done by \(other). Nothing was changed."
 
         case .notFound(let kind, let id):
             return """
@@ -114,13 +117,6 @@ public enum ToolError: Error, Equatable {
                 A folder named '\(ToolStandard.echo(name))' already exists there, so Notes refused to make or rename another with that name (error -10000, Duplicate folder name).
 
                 Nothing was changed. Choose another name, or list the folders of that account or folder with notes_list_folders.
-                """
-
-        case .replacementNeedsName:
-            return """
-                A body replaces the whole content of the note, so expected_name is required with it.
-
-                Pass the note's present name as expected_name, together with confirm=true. Nothing was changed.
                 """
 
         case .notesEventFailed(let number, let text, let timedOut, let mayHaveChanged):
