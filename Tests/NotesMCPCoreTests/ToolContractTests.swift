@@ -17,29 +17,29 @@ struct ToolContractTests {
             #expect(!tool.objectKind.isEmpty, "\(tool.name)")
             #expect((tool.effect == .read) == (tool.annotations.readOnlyHint == true), "\(tool.name)")
             #expect((tool.effect == .delete) == tool.name.contains("delete"), "\(tool.name)")
-            #expect(tool.annotations.destructiveHint == (tool.effect == .delete || tool.name == ToolCatalog.updateName), "\(tool.name)")
+            #expect(tool.annotations.destructiveHint == (tool.effect == .delete || tool.name == ToolCatalog.replaceBodyName), "\(tool.name)")
         }
     }
 
-    @Test("Deleting and moving a note, a folder or an attachment require the name the caller believes it has, and deleting requires confirm")
+    @Test("Deleting, moving, renaming and replacing a note, a folder or an attachment require the name the caller believes it has, and deleting and replacing require confirm")
     func namesAndConfirmation() {
         let named = [
             ToolCatalog.deleteName, ToolCatalog.moveName, ToolCatalog.deleteFolderName,
-            ToolCatalog.deleteAttachmentName,
+            ToolCatalog.deleteAttachmentName, ToolCatalog.renameName, ToolCatalog.renameFolderName,
+            ToolCatalog.replaceBodyName,
         ]
         for tool in ToolCatalog.all() {
             #expect(required(tool).contains("expected_name") == named.contains(tool.name), "\(tool.name)")
-            #expect(required(tool).contains("confirm") == tool.name.contains("delete"), "\(tool.name)")
+            #expect(required(tool).contains("confirm") == (tool.name.contains("delete") || tool.name == ToolCatalog.replaceBodyName), "\(tool.name)")
         }
     }
 
-    @Test("A body in notes_update needs confirm and expected_name in the schema, and the one reason it is not always required is declared")
-    func updateSchema() throws {
-        let update = ToolCatalog.update
-        #expect(update.inputSchema.objectValue?["dependentRequired"] == ["body": ["confirm", "expected_name"]])
-        #expect(update.unconfirmedBecause?.isEmpty == false)
-        let others = ToolCatalog.all().filter { $0.unconfirmedBecause != nil }.map(\.name)
-        #expect(others == [ToolCatalog.updateName])
+    @Test("No tool is exempt from confirm: every destructive tool requires it")
+    func noExemptions() {
+        #expect(ToolCatalog.all().allSatisfy { $0.unconfirmedBecause == nil })
+        for tool in ToolCatalog.all() where tool.annotations.destructiveHint == true {
+            #expect(required(tool).contains("confirm"), "\(tool.name)")
+        }
     }
 
     fileprivate struct Refusal: Sendable, CustomTestStringConvertible {
@@ -52,8 +52,10 @@ struct ToolContractTests {
         Refusal(tool: ToolCatalog.deleteName, arguments: ["id": "n1", "expected_name": "Other", "confirm": true]),
         Refusal(tool: ToolCatalog.moveName, arguments: ["id": "n1", "container_id": "f-2", "expected_name": "Other"]),
         Refusal(
-            tool: ToolCatalog.updateName,
+            tool: ToolCatalog.replaceBodyName,
             arguments: ["id": "n1", "body": "<div>x</div>", "expected_name": "Other", "confirm": true]),
+        Refusal(tool: ToolCatalog.renameName, arguments: ["id": "n1", "name": "New", "expected_name": "Other"]),
+        Refusal(tool: ToolCatalog.renameFolderName, arguments: ["id": "f-1", "name": "New", "expected_name": "Other"]),
         Refusal(tool: ToolCatalog.deleteFolderName, arguments: ["id": "f-1", "expected_name": "Other", "confirm": true]),
         Refusal(tool: ToolCatalog.deleteAttachmentName, arguments: ["id": "a1", "expected_name": "Other", "confirm": true]),
     ]
@@ -82,16 +84,35 @@ struct ToolContractTests {
         #expect(accent.isError)
     }
 
-    @Test("A body is refused without expected_name, and without confirm, before Notes is read")
+    @Test("A body is refused without expected_name or without confirm, before Notes is read")
     func bodyNeedsNameAndConfirmation() async {
         let store = Fixtures.stocked()
-        let noName = await call(ToolCatalog.updateName, ["id": "n1", "body": "<div>x</div>", "confirm": true], store: store)
-        #expect(noName.failure == "ToolError.replacementNeedsName")
+        let noName = await call(
+            ToolCatalog.replaceBodyName, ["id": "n1", "body": "<div>x</div>", "confirm": true], store: store)
+        #expect(noName.failure == "ToolError.missingArgument")
         let noConfirmation = await call(
-            ToolCatalog.updateName, ["id": "n1", "body": "<div>x</div>", "expected_name": "Tide tables"], store: store)
+            ToolCatalog.replaceBodyName, ["id": "n1", "body": "<div>x</div>", "expected_name": "Tide tables"],
+            store: store)
         #expect(noConfirmation.failure == "ToolError.confirmationRequired")
-        let renaming = await call(ToolCatalog.updateName, ["id": "n1", "name": "Renamed"], store: store)
-        #expect(!renaming.isError)
+        #expect(store.calls.isEmpty)
+    }
+
+    @Test("A name or a body given to the other tool is refused with the tool that does it, and nothing is changed")
+    func actsAreSeparateTools() async {
+        let store = Fixtures.stocked()
+        let rename = await call(
+            ToolCatalog.replaceBodyName,
+            ["id": "n1", "body": "<div>x</div>", "name": "Renamed", "expected_name": "Tide tables", "confirm": true],
+            store: store)
+        #expect(rename.isError && rename.text.contains(ToolCatalog.renameName))
+        let replace = await call(
+            ToolCatalog.renameName,
+            ["id": "n1", "name": "Renamed", "body": "<div>x</div>", "expected_name": "Tide tables"], store: store)
+        #expect(replace.isError && replace.text.contains(ToolCatalog.replaceBodyName))
+        #expect(store.calls.isEmpty)
+        let renamed = await call(
+            ToolCatalog.renameName, ["id": "n1", "name": "Renamed", "expected_name": "Tide tables"], store: store)
+        #expect(!renamed.isError)
         #expect(store.calls == ["updateNote"])
     }
 
@@ -137,7 +158,8 @@ struct ToolContractTests {
         let store = Fixtures.stocked()
         store.staleReadsAfterWrites = 3
         let result = await call(
-            ToolCatalog.updateFolderName, ["id": "f-1", "name": "Renamed"], store: store, settleLimit: .seconds(30))
+            ToolCatalog.renameFolderName, ["id": "f-1", "name": "Renamed", "expected_name": "Notes"], store: store,
+            settleLimit: .seconds(30))
         #expect(!result.isError)
         #expect(result.text.contains("Renamed the folder 'Notes' to 'Renamed'."))
     }
@@ -193,19 +215,6 @@ struct ToolContractTests {
         let own = await call(
             ToolCatalog.setDefaultName, ["account_id": "acct-1", "default_folder_id": "f-3"], store: store)
         #expect(!own.isError)
-    }
-
-    @Test("Setting a body and a name says both and reads the name back")
-    func bodyAndName() async {
-        let store = Fixtures.stocked()
-        let arguments: [String: Value] = [
-            "id": "n1", "body": "<div>New</div>", "name": "Chosen", "expected_name": "Tide tables", "confirm": true,
-        ]
-        let done = await call(ToolCatalog.updateName, arguments, store: store)
-        #expect(done.text.contains("and its name to 'Chosen'"))
-        store.applyWrites = false
-        let unchanged = await call(ToolCatalog.updateName, arguments.merging(["expected_name": "Chosen", "name": "Other"]) { $1 }, store: store)
-        #expect(unchanged.failure == "ToolError.notApplied")
     }
 
     @Test("Every attachment result names the attachment, by its file name, else its content identifier, else a stated fallback")
@@ -279,9 +288,8 @@ struct ToolContractTests {
         #expect(result.objects.map(\.identifier) == ["f-1", "f-2"])
     }
 
-    @Test("A notice says that Notes shows an attachment twice, and the description of the tool says it too")
+    @Test("A notice says that Notes shows an attachment twice")
     func attachmentShownTwice() async throws {
-        #expect(ToolCatalog.createAttachment.description?.contains("shows the attachment twice") == true)
         let folder = FileManager.default.temporaryDirectory.appending(path: "twice-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -293,11 +301,9 @@ struct ToolContractTests {
         #expect(result.text.contains("Notes shows the attachment twice in the note, with one id."))
     }
 
-    @Test("The description of notes_update_folder says a folder cannot be moved, and no tool moves one")
+    @Test("No tool moves a folder")
     func noFolderMove() {
-        #expect(ToolCatalog.updateFolder.description?.contains("A folder cannot be moved from here") == true)
         #expect(!ToolCatalog.all().contains { $0.name.contains("move_folder") })
-        #expect(ToolCatalog.application.description?.contains("what the person has selected") == true)
     }
 
     private final class Lines: Sendable {

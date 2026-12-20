@@ -86,6 +86,9 @@ public struct NoteTools: ToolHandler {
         }
         let taken = (tool.inputSchema.objectValue?["properties"]?.objectValue ?? [:]).keys.sorted()
         if let stray = (parameters.arguments ?? [:]).keys.sorted().first(where: { !taken.contains($0) }) {
+            if let other = ToolCatalog.redirects[tool.name]?[stray] {
+                throw ToolError.argumentOfAnotherTool(name: stray, tool: tool.name, other: other)
+            }
             throw ToolError.unknownArgument(name: stray, tool: tool.name, taken: taken)
         }
 
@@ -102,12 +105,13 @@ public struct NoteTools: ToolHandler {
         case ToolCatalog.accountsName: return try await accounts(arguments)
         case ToolCatalog.foldersName: return try await folders(arguments)
         case ToolCatalog.createFolderName: return try await createFolder(arguments)
-        case ToolCatalog.updateFolderName: return try await updateFolder(arguments)
+        case ToolCatalog.renameFolderName: return try await renameFolder(arguments)
         case ToolCatalog.deleteFolderName: return try await deleteFolder(arguments)
         case ToolCatalog.searchName: return try await search(arguments)
         case ToolCatalog.getName: return try await get(arguments)
         case ToolCatalog.createName: return try await create(arguments)
-        case ToolCatalog.updateName: return try await update(arguments)
+        case ToolCatalog.renameName: return try await rename(arguments)
+        case ToolCatalog.replaceBodyName: return try await replaceBody(arguments)
         case ToolCatalog.moveName: return try await move(arguments)
         case ToolCatalog.deleteName: return try await delete(arguments)
         case ToolCatalog.attachmentsName: return try await attachments(arguments)
@@ -308,11 +312,13 @@ public struct NoteTools: ToolHandler {
         return ToolReply(text, objects: [object(folder)])
     }
 
-    private func updateFolder(_ arguments: Arguments) async throws -> ToolReply {
+    private func renameFolder(_ arguments: Arguments) async throws -> ToolReply {
         let id = try arguments.requiredString("id")
         let name = try arguments.requiredString("name")
+        let expected = try arguments.expectedName()
         let before = try await store.folder(id: id)
         concerning(object(before))
+        try requireName(expected, is: before.name, kind: "folder")
         try await store.renameFolder(id: id, to: name)
         let read = try await settle({ try await store.folder(id: id) }, until: { $0?.name == name })
         guard read.accepted, let renamed = read.observed else {
@@ -367,7 +373,7 @@ public struct NoteTools: ToolHandler {
             + clippedTitleNotices(result.rows.flatMap { [$0.name, $0.containerName] })
         if result.total == 0 {
             notices.append(
-                "No note matched. This does not prove no such text exists: the text of a password-protected note is never matched, and a container_id covers only the notes directly in it.")
+                "No note matched. This does not prove no such text exists: the text of a password-protected note is never matched, and a container_id covers only the notes directly in it. Matching ignores letter case but not accents.")
         }
         let text = listing(
             result, offset: page.offset, things: "notes", notices: notices, key: "notes", render: format.value)
@@ -418,45 +424,44 @@ public struct NoteTools: ToolHandler {
         return try await created(id, "Created the note")
     }
 
-    private func update(_ arguments: Arguments) async throws -> ToolReply {
+    private func rename(_ arguments: Arguments) async throws -> ToolReply {
         let id = try arguments.requiredString("id")
-        let body = try arguments.optionalBody("body")
-        let name = try arguments.optionalString("name")
-        guard body != nil || name != nil else {
-            throw ToolError.badArgument(name: "body", reason: "nothing was asked for: pass body, name or both")
-        }
-        let expected = try arguments.isGiven("expected_name") ? arguments.expectedName() : nil
-        if body != nil {
-            guard expected != nil else { throw ToolError.replacementNeedsName }
-            try requireConfirmation(
-                arguments, action: "Replacing a note's body",
-                consequence: "It replaces the whole content of the note, and this server cannot undo it.")
-        }
+        let name = try arguments.requiredString("name")
+        let expected = try arguments.expectedName()
         let existing = try await store.note(id: id, content: .none)
         concerning(object(existing.row))
-        if let expected { try requireName(expected, is: existing.row.name, kind: "note") }
-        try requireUnlocked(existing, action: "changing it")
-        try await store.updateNote(id: id, name: name, body: body)
+        try requireName(expected, is: existing.row.name, kind: "note")
+        try requireUnlocked(existing, action: "renaming it")
+        try await store.updateNote(id: id, name: name, body: nil)
         let read = try await settle(
-            { try await store.note(id: id, content: .none) },
-            until: { note in
-                guard let note else { return false }
-                return name == nil || note.row.name == name
-            })
-        guard read.accepted, let updated = read.observed else {
+            { try await store.note(id: id, content: .none) }, until: { $0?.row.name == name })
+        guard read.accepted, let renamed = read.observed else {
             throw ToolError.notApplied(what: "the note's name read back is not the one asked for")
         }
-        let done: String
-        switch (body != nil, name != nil) {
-        case (false, _):
-            done = "Set the name of the note \(quoted(existing.row.name)) to \(quoted(updated.row.name))."
-        case (true, false):
-            let renamed = updated.row.name == existing.row.name ? "" : " Notes renamed it to \(quoted(updated.row.name)), the body's first line."
-            done = "Set the body of the note \(quoted(existing.row.name)).\(renamed) The previous content is gone."
-        case (true, true):
-            done =
-                "Set the body of the note \(quoted(existing.row.name)) and its name to \(quoted(updated.row.name)). The previous content is gone."
+        let done = "Renamed the note \(quoted(existing.row.name)) to \(quoted(renamed.row.name))."
+        return ToolReply(format.receipt(done, format.value(renamed)), objects: [object(renamed.row)])
+    }
+
+    private func replaceBody(_ arguments: Arguments) async throws -> ToolReply {
+        let id = try arguments.requiredString("id")
+        let body = try arguments.requiredBody("body")
+        let expected = try arguments.expectedName()
+        try requireConfirmation(
+            arguments, action: "Replacing a note's body",
+            consequence: "It replaces the whole content of the note, and this server cannot undo it.")
+        let existing = try await store.note(id: id, content: .none)
+        concerning(object(existing.row))
+        try requireName(expected, is: existing.row.name, kind: "note")
+        try requireUnlocked(existing, action: "changing it")
+        try await store.updateNote(id: id, name: nil, body: body)
+        let read = try await settle({ try await store.note(id: id, content: .none) }, until: { $0 != nil })
+        guard let updated = read.observed else {
+            throw ToolError.notApplied(what: "the note cannot be read back")
         }
+        let renamed =
+            updated.row.name == existing.row.name
+            ? "" : " Notes renamed it to \(quoted(updated.row.name)), the body's first line."
+        let done = "Replaced the body of the note \(quoted(existing.row.name)).\(renamed) The previous content is gone."
         return ToolReply(format.receipt(done, format.value(updated)), objects: [object(updated.row)])
     }
 

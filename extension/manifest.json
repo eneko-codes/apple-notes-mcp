@@ -29,79 +29,83 @@
   "tools": [
     {
       "name": "notes_status",
-      "description": "Checks whether Notes is running and whether this server may control it, without sending Notes an Apple event."
+      "description": "Check whether Notes is running and whether this server may control it."
     },
     {
       "name": "notes_get_application",
-      "description": "Reads what the person has selected in the Notes window, the names of the selected notes included, and the application's default account."
+      "description": "Read the notes selected in the Notes window and the application's default account."
     },
     {
       "name": "notes_set_default",
-      "description": "Changes where Notes puts a note made without a location. With make_default_account=true the account becomes the default account of the application; with default_folder_id the folder becomes the default folder of the account named by account_id. Both are Notes settings that last until changed again."
+      "description": "Set the default account of Notes, or the default folder of an account."
     },
     {
       "name": "notes_list_accounts",
-      "description": "Lists the Notes accounts, such as iCloud and On My Mac, which are separate stores."
+      "description": "List the Notes accounts."
     },
     {
       "name": "notes_list_folders",
-      "description": "Lists folders: with no container_id, the folders Notes returns for the application as a whole; with it, those directly inside that account or folder."
+      "description": "List the folders of Notes, or those directly inside an account or folder."
     },
     {
       "name": "notes_create_folder",
-      "description": "Adds a new, empty folder to an account or inside another folder. With no container_id Notes decides where it goes."
+      "description": "Create an empty folder in an account or inside another folder."
     },
     {
-      "name": "notes_update_folder",
-      "description": "Sets a folder's name. Nothing else about the folder or its notes changes. A folder cannot be moved from here: moving a folder by an Apple event damages the library."
+      "name": "notes_rename_folder",
+      "description": "Rename a folder."
     },
     {
       "name": "notes_delete_folder",
-      "description": "Deletes a folder, and with it the notes and folders it holds, password-protected notes included. This server cannot bring them back; whether Notes keeps a copy is Notes' own behaviour."
+      "description": "Delete a folder together with the notes and folders it holds."
     },
     {
       "name": "notes_search",
-      "description": "Finds notes with a filter that Notes itself evaluates (a \"whose\" clause). container_id limits it to the notes directly in one account or folder; without it every note is searched. query matches a note whose name or plain text contains it; name_contains and plaintext_contains match one property each. The text of a password-protected note is never matched, only its name. Matching is Notes' own: it ignores case but not accents. from_date and to_date bound the date date_field names, both included; one alone runs to the end."
+      "description": "Search notes by name, text, sharing, protection or date, in all of Notes or in one account or folder."
     },
     {
       "name": "notes_get",
-      "description": "Reads one note: all its properties, and its content as plain text, or as HTML with html=true, which is several times larger."
+      "description": "Read one note's properties and its text, or its HTML."
     },
     {
       "name": "notes_create",
-      "description": "Adds a new note. With no container_id Notes puts it in its default folder. Notes normally takes the note's name from the first line of its body."
+      "description": "Create a note from an HTML body, in a folder."
     },
     {
-      "name": "notes_update",
-      "description": "Sets a note's body, its name, or both, setting the body first. A body replaces the whole content of the note, Notes offers no way to add to one, and the previous content cannot be brought back from here. A body given without a name also renames the note: Notes names it by the body's first line."
+      "name": "notes_rename",
+      "description": "Rename a note."
+    },
+    {
+      "name": "notes_replace_body",
+      "description": "Replace the whole content of a note with a new HTML body."
     },
     {
       "name": "notes_move",
-      "description": "Moves a note into another folder. Its content is untouched."
+      "description": "Move a note to another folder."
     },
     {
       "name": "notes_delete",
-      "description": "Deletes a note. This server cannot bring it back; whether Notes keeps a copy is Notes' own behaviour."
+      "description": "Delete a note."
     },
     {
       "name": "notes_list_attachments",
-      "description": "Lists what is attached to one note."
+      "description": "List the attachments of a note."
     },
     {
       "name": "notes_save_attachment",
-      "description": "Asks Notes to write one attachment to a new file in ~/Downloads, under the attachment's own name with a number added when that name is taken, or at the path given in file. An existing file is never overwritten."
+      "description": "Save an attachment of a note to a new file."
     },
     {
       "name": "notes_create_attachment",
-      "description": "Asks Notes to attach a copy of a file in ~/Downloads to a note. The file itself is not changed. Notes shows the attachment twice in the note, with one id, and the text of the note holds two object characters for it."
+      "description": "Attach a copy of a file to a note."
     },
     {
       "name": "notes_delete_attachment",
-      "description": "Removes one attachment from its note. This server cannot bring it back."
+      "description": "Delete an attachment from its note."
     },
     {
       "name": "notes_show",
-      "description": "Changes what the Notes window shows: selects an account, folder, note or attachment given by kind and id, or opens a note URL. With separately=true Notes may open it in a window of its own. Nothing is written to any note."
+      "description": "Show an account, folder, note or attachment, or open a note URL, in the Notes window."
     }
   ],
   "compatibility": {

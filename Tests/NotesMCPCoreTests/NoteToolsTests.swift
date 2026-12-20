@@ -26,10 +26,10 @@ struct NoteToolsTests {
         (body[key] as? [[String: Any]])?.map { $0["id"] as? String } ?? []
     }
 
-    @Test("Every tool has a unique name, title and description, and the catalogue has nineteen tools")
+    @Test("Every tool has a unique name, title and description, and the catalogue has twenty tools")
     func catalogueIsWellFormed() {
         let tools = ToolCatalog.all()
-        #expect(tools.count == 19)
+        #expect(tools.count == 20)
         #expect(Set(tools.map(\.name)).count == tools.count)
         for tool in tools {
             #expect(tool.description?.isEmpty == false, "\(tool.name)")
@@ -117,7 +117,8 @@ struct NoteToolsTests {
         let store = Fixtures.stocked()
         let created = try object(await call(ToolCatalog.createFolderName, ["name": "Ideas"], store: store).text)
         let id = try #require((created["result"] as? [String: Any])?["id"] as? String)
-        let renamed = await call(ToolCatalog.updateFolderName, ["id": .string(id), "name": "Plans"], store: store)
+        let renamed = await call(
+            ToolCatalog.renameFolderName, ["id": .string(id), "name": "Plans", "expected_name": "Ideas"], store: store)
         #expect(renamed.text.contains("Plans"))
         let refused = await call(
             ToolCatalog.deleteFolderName, ["id": .string(id), "expected_name": "Plans", "confirm": false],
@@ -129,7 +130,9 @@ struct NoteToolsTests {
         #expect(!deleted.isError)
         #expect(!store.folderList.contains { $0.id == id })
         store.applyWrites = false
-        let unchanged = await call(ToolCatalog.updateFolderName, ["id": "f-1", "name": "Other"], store: store)
+        let folderName = try #require(store.folderList.first { $0.id == "f-1" }?.name)
+        let unchanged = await call(
+            ToolCatalog.renameFolderName, ["id": "f-1", "name": "Other", "expected_name": .string(folderName)], store: store)
         #expect(unchanged.isError)
         #expect(unchanged.text.contains("not the one asked for"))
     }
@@ -223,17 +226,19 @@ struct NoteToolsTests {
             ).text)
         let id = try #require((created["result"] as? [String: Any])?["id"] as? String)
         #expect(store.noteList.first { $0.row.id == id }?.row.containerID == "f-2")
-        let renamed = await call(ToolCatalog.updateName, ["id": .string(id), "name": "Renamed"], store: store)
+        let renamed = await call(
+            ToolCatalog.renameName, ["id": .string(id), "name": "Renamed", "expected_name": "Invented list"],
+            store: store)
         #expect(renamed.text.contains("Renamed"))
         let rebodied = await call(
-            ToolCatalog.updateName,
+            ToolCatalog.replaceBodyName,
             ["id": .string(id), "body": "<div>New</div>", "expected_name": "Renamed", "confirm": true], store: store)
         #expect(rebodied.text.contains("previous content is gone"))
         #expect(rebodied.text.contains("Notes renamed it to 'New', the body's first line"))
         let moved = await call(
             ToolCatalog.moveName, ["id": .string(id), "container_id": "f-1", "expected_name": "New"], store: store)
         #expect(!moved.isError)
-        let nothing = await call(ToolCatalog.updateName, ["id": "n1"], store: store)
+        let nothing = await call(ToolCatalog.replaceBodyName, ["id": "n1"], store: store)
         #expect(nothing.isError)
         let notAFolder = await call(
             ToolCatalog.moveName, ["id": "n1", "container_id": "acct-1", "expected_name": "Tide tables"], store: store)
@@ -247,7 +252,7 @@ struct NoteToolsTests {
             (ToolCatalog.createName, [:] as [String: Value]),
             (ToolCatalog.createName, ["body": "  \n"]),
             (ToolCatalog.createName, ["body": 5]),
-            (ToolCatalog.updateName, ["id": "n1", "body": "", "expected_name": "Tide tables", "confirm": true]),
+            (ToolCatalog.replaceBodyName, ["id": "n1", "body": "", "expected_name": "Tide tables", "confirm": true]),
         ] {
             let result = await call(name, arguments, store: store)
             #expect(result.isError, "\(name) \(arguments)")
@@ -258,7 +263,8 @@ struct NoteToolsTests {
     @Test("A folder that does not exist is refused by rename and delete, and nothing is written")
     func missingFolder() async {
         let store = Fixtures.stocked()
-        let rename = await call(ToolCatalog.updateFolderName, ["id": "nope", "name": "X"], store: store)
+        let rename = await call(
+            ToolCatalog.renameFolderName, ["id": "nope", "name": "X", "expected_name": "X"], store: store)
         let delete = await call(
             ToolCatalog.deleteFolderName, ["id": "nope", "expected_name": "X", "confirm": true], store: store)
         for result in [rename, delete] { #expect(result.isError) }
@@ -286,7 +292,8 @@ struct NoteToolsTests {
         FileManager.default.createFile(atPath: file, contents: Data("invented".utf8))
         defer { try? FileManager.default.removeItem(atPath: file) }
         let attempts: [(String, [String: Value])] = [
-            (ToolCatalog.updateName, ["id": "n3", "body": "x", "expected_name": "Sealed", "confirm": true]),
+            (ToolCatalog.replaceBodyName, ["id": "n3", "body": "x", "expected_name": "Sealed", "confirm": true]),
+            (ToolCatalog.renameName, ["id": "n3", "name": "x", "expected_name": "Sealed"]),
             (ToolCatalog.moveName, ["id": "n3", "container_id": "f-1", "expected_name": "Sealed"]),
             (ToolCatalog.deleteName, ["id": "n3", "expected_name": "Sealed", "confirm": true]),
             (ToolCatalog.attachmentsName, ["id": "n3"]),

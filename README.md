@@ -10,27 +10,28 @@ Not affiliated with or endorsed by Apple Inc.
 
 | Tool | What it does |
 |---|---|
-| `notes_status` | Checks whether Notes is running and whether this server may control it, without sending Notes an Apple event. |
-| `notes_get_application` | Reads what the person has selected in the Notes window, the names of the selected notes included, and the application's default account. |
-| `notes_set_default` | Changes where Notes puts a note made without a location. With make_default_account=true the account becomes the default account of the application; with default_folder_id the folder becomes the default folder of the account named by account_id. Both are Notes settings that last until changed again. |
-| `notes_list_accounts` | Lists the Notes accounts, such as iCloud and On My Mac, which are separate stores. |
-| `notes_list_folders` | Lists folders: with no container_id, the folders Notes returns for the application as a whole; with it, those directly inside that account or folder. |
-| `notes_create_folder` | Adds a new, empty folder to an account or inside another folder. With no container_id Notes decides where it goes. |
-| `notes_update_folder` | Sets a folder's name. Nothing else about the folder or its notes changes. A folder cannot be moved from here: moving a folder by an Apple event damages the library. |
-| `notes_delete_folder` | Deletes a folder, and with it the notes and folders it holds, password-protected notes included. This server cannot bring them back; whether Notes keeps a copy is Notes' own behaviour. |
-| `notes_search` | Finds notes with a filter that Notes itself evaluates (a "whose" clause). container_id limits it to the notes directly in one account or folder; without it every note is searched. query matches a note whose name or plain text contains it; name_contains and plaintext_contains match one property each. The text of a password-protected note is never matched, only its name. Matching is Notes' own: it ignores case but not accents. from_date and to_date bound the date date_field names, both included; one alone runs to the end. |
-| `notes_get` | Reads one note: all its properties, and its content as plain text, or as HTML with html=true, which is several times larger. |
-| `notes_create` | Adds a new note. With no container_id Notes puts it in its default folder. Notes normally takes the note's name from the first line of its body. |
-| `notes_update` | Sets a note's body, its name, or both, setting the body first. A body replaces the whole content of the note, Notes offers no way to add to one, and the previous content cannot be brought back from here. A body given without a name also renames the note: Notes names it by the body's first line. |
-| `notes_move` | Moves a note into another folder. Its content is untouched. |
-| `notes_delete` | Deletes a note. This server cannot bring it back; whether Notes keeps a copy is Notes' own behaviour. |
-| `notes_list_attachments` | Lists what is attached to one note. |
-| `notes_save_attachment` | Asks Notes to write one attachment to a new file in ~/Downloads, under the attachment's own name with a number added when that name is taken, or at the path given in file. An existing file is never overwritten. |
-| `notes_create_attachment` | Asks Notes to attach a copy of a file in ~/Downloads to a note. The file itself is not changed. Notes shows the attachment twice in the note, with one id, and the text of the note holds two object characters for it. |
-| `notes_delete_attachment` | Removes one attachment from its note. This server cannot bring it back. |
-| `notes_show` | Changes what the Notes window shows: selects an account, folder, note or attachment given by kind and id, or opens a note URL. With separately=true Notes may open it in a window of its own. Nothing is written to any note. |
+| `notes_status` | Check whether Notes is running and whether this server may control it. |
+| `notes_get_application` | Read the notes selected in the Notes window and the application's default account. |
+| `notes_set_default` | Set the default account of Notes, or the default folder of an account. |
+| `notes_list_accounts` | List the Notes accounts. |
+| `notes_list_folders` | List the folders of Notes, or those directly inside an account or folder. |
+| `notes_create_folder` | Create an empty folder in an account or inside another folder. |
+| `notes_rename_folder` | Rename a folder. |
+| `notes_delete_folder` | Delete a folder together with the notes and folders it holds. |
+| `notes_search` | Search notes by name, text, sharing, protection or date, in all of Notes or in one account or folder. |
+| `notes_get` | Read one note's properties and its text, or its HTML. |
+| `notes_create` | Create a note from an HTML body, in a folder. |
+| `notes_rename` | Rename a note. |
+| `notes_replace_body` | Replace the whole content of a note with a new HTML body. |
+| `notes_move` | Move a note to another folder. |
+| `notes_delete` | Delete a note. |
+| `notes_list_attachments` | List the attachments of a note. |
+| `notes_save_attachment` | Save an attachment of a note to a new file. |
+| `notes_create_attachment` | Attach a copy of a file to a note. |
+| `notes_delete_attachment` | Delete an attachment from its note. |
+| `notes_show` | Show an account, folder, note or attachment, or open a note URL, in the Notes window. |
 
-Each tool is its own permission switch in Claude, so reading, writing and deleting are chosen separately. Deleting a note, a folder or an attachment requires `confirm=true`. Deleting or moving one also requires `expected_name`, the name it has now, and is refused with both names when it differs. Replacing a note's body with `notes_update` requires both. Every result shows the name of each object beside its id.
+Each tool is its own permission switch in Claude, so reading, writing and deleting are chosen separately. Deleting a note, a folder or an attachment requires `confirm=true`. Deleting, moving or renaming one also requires `expected_name`, the name it has now, and is refused with both names when it differs. Renaming a note or a folder, and replacing a note's body with `notes_replace_body`, require `expected_name` too, and the replacement requires `confirm=true`. Every result shows the name of each object beside its id.
 
 ## What it can reach
 
@@ -71,10 +72,10 @@ The tests run against an in-memory fake of Notes' replies and need no permission
 - **Searches can be slow.** Notes evaluates the filter over its whole library; a call is abandoned after 120 seconds. Narrow with `container_id` or a date range. `container_id` covers the notes directly in that account or folder.
 - **Order.** Accounts, folders, attachments and selected notes come in the order Notes gives them. Notes come most recently modified first, then by id.
 - **`notes_get` returns plain text by default.** The same note as HTML is several times larger.
-- **A note's name.** Notes normally derives it from the first line of the body; `notes_update` can set `name` itself. A listing cuts a name to 60 characters, so `expected_name` takes the whole name that `notes_get` returns.
-- **`notes_update` with a body replaces the whole note, and Notes offers no way to add to one.** To change part of a note, read it, edit it, and send the whole new body. Notes keeps no version history a script can reach, so the previous content cannot be brought back.
+- **A note's name.** Notes normally derives it from the first line of the body; `notes_rename` sets `name` itself. A listing cuts a name to 60 characters, so `expected_name` takes the whole name that `notes_get` returns.
+- **`notes_replace_body` replaces the whole note, and Notes offers no way to add to one.** To change part of a note, read it, edit it, and send the whole new body. Notes keeps no version history a script can reach, so the previous content cannot be brought back.
 - **Tags, pinning and checklist state are not exposed**, and cannot be: Notes' scripting dictionary has no property for any of them.
-- **Password-protected notes are listed but unreadable.** No tool here reads their text or attachments, `notes_search` never matches their text, and no tool updates, moves or deletes one.
+- **Password-protected notes are listed but unreadable.** No tool here reads their text or attachments, `notes_search` never matches their text, and no tool renames, replaces, moves or deletes one.
 - **Deleting.** A deleted note goes to Notes' Recently Deleted folder, where `notes_search` still finds it. A note deleted along with its folder was no longer found by this server. This server cannot restore anything.
 - **A change Notes shows late.** After a write the server reads the object again for up to 3 seconds; if Notes still shows the old state it says so and claims no state.
 - **Identifiers are not durable across a resync.** List again rather than reuse an id from an earlier conversation.
