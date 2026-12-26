@@ -34,7 +34,7 @@ A folder whose name cannot be read is left out of a listing and counted, never t
 
 A locked note is never asked for its text, body or attachments.
 
-`notes_save_attachment` and `notes_create_attachment` hand Notes a path. Notes reaches only a file whose access this server can pass on, which is `~/Downloads`; handed any other file it reports no error and makes an empty attachment, so `Arguments.downloadsPath` refuses the path first. The server never reads or writes a file's content, only checks that it exists.
+`notes_save_attachment` and `notes_create_attachment` hand Notes a path. Notes reaches only a file whose access this server can pass on, which is `~/Downloads`; handed any other file it reports no error and makes an empty attachment, so `Arguments.downloadsPath` refuses the path first. It follows Finder aliases (`FinderAlias.swift`) before that rule, never the name of a new file, and counts an original outside `~/Downloads` as unreadable. The server never reads or writes a file's content, only checks that it exists.
 
 After a write the tools read the object again until it shows the change, for at most `Configuration.settleLimit`, and then say that nothing is claimed about its state.
 
