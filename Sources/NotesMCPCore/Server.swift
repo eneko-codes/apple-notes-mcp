@@ -3,7 +3,7 @@ import Foundation
 public enum NotesMCPServer {
 
     public static let name = "apple-notes-mcp"
-    public static let version = "2.0.1"
+    public static let version = "2.1.0"
 
     public static func run(store: (any NoteStore)? = nil) async {
         let store = store ?? EventNoteStore()

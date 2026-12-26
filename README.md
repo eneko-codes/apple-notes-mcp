@@ -37,7 +37,7 @@ Each tool is its own permission switch in Claude, so reading, writing and deleti
 
 It controls Notes.app and no other application. The first call that sends Notes an Apple event makes macOS ask "apple-notes-mcp wants to control Notes"; the grant is kept under System Settings → Privacy & Security → Automation. `notes_status` reports the state without sending an event and without asking.
 
-It reads and writes `~/Downloads` and no other folder of yours, and only to hand Notes a path: the server checks that a file exists and that Notes wrote one, and never reads or writes a note's attachment itself. It cannot use the network. It runs inside the App Sandbox with the entitlements in `Resources/entitlements.plist`.
+It reads and writes `~/Downloads` and no other folder of yours, and only to hand Notes a path: the server checks that a file exists and that Notes wrote one, and never reads or writes a note's attachment itself. A Finder alias in such a path is followed to its original, which has to be in `~/Downloads` too, and the result says so. It cannot use the network. It runs inside the App Sandbox with the entitlements in `Resources/entitlements.plist`.
 
 ## Log
 
