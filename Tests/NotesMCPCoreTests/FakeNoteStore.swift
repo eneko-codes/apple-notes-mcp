@@ -378,11 +378,11 @@ struct ToolResult {
 
 func call(
     _ name: String, _ arguments: [String: Value] = [:], store: FakeNoteStore,
-    timeout: Duration = Configuration.callTimeout, settleLimit: Duration = .zero, downloads: URL? = nil
+    timeout: Duration = Configuration.callTimeout, settleLimit: Duration = .zero, folder: URL? = FileManager.default.temporaryDirectory
 ) async -> ToolResult {
     let tools = NoteTools(
         store: store, calendar: Fixtures.calendar, timeout: timeout,
-        downloads: downloads ?? FileManager.default.temporaryDirectory,
+        folders: ChosenFolders(paths: folder.map { [$0.resolvingSymlinksInPath().path] } ?? [], canWrite: true),
         settleLimit: settleLimit, settlePoll: .milliseconds(1))
     let output = await tools.handle(.init(name: name, arguments: arguments))
     return ToolResult(text: output.text, isError: output.isError, objects: output.objects, failure: output.failure)

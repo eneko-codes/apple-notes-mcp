@@ -126,13 +126,13 @@ public final class Arguments {
         return URL(fileURLWithPath: path).standardizedFileURL.path
     }
 
-    public func downloadsPath(_ name: String, in downloads: URL) throws -> String {
+    public func chosenPath(_ name: String, in folders: ChosenFolders) throws -> String {
         let path = try filePath(name)
         let file = URL(fileURLWithPath: path)
         let folder = file.deletingLastPathComponent().resolvingSymlinksInPath()
         let resolved = folder.appendingPathComponent(file.lastPathComponent).resolvingSymlinksInPath().path
-        guard resolved.hasPrefix(downloads.resolvingSymlinksInPath().path + "/") else {
-            throw ToolError.outsideDownloads(path: path)
+        guard folders.contains(resolved) else {
+            throw ToolError.outsideChosenFolders(folders.refusal(path: resolved, prefix: "notes"))
         }
         return path
     }

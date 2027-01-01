@@ -26,20 +26,20 @@ public struct NoteTools: ToolHandler {
     private let calendar: Calendar
     private let format: Format
     private let timeout: Duration
-    private let downloads: URL
+    private let folders: ChosenFolders
     private let settleLimit: Duration
     private let settlePoll: Duration
 
     public init(
         store: any NoteStore, calendar: Calendar = .current, timeout: Duration = Configuration.callTimeout,
-        downloads: URL? = nil, settleLimit: Duration = Configuration.settleLimit,
+        folders: ChosenFolders = .shared, settleLimit: Duration = Configuration.settleLimit,
         settlePoll: Duration = Configuration.settlePoll
     ) {
         self.store = store
         self.calendar = calendar
         self.format = Format(calendar: calendar)
         self.timeout = timeout
-        self.downloads = downloads ?? UserHome.url.appendingPathComponent("Downloads", isDirectory: true)
+        self.folders = folders
         self.settleLimit = settleLimit
         self.settlePoll = settlePoll
     }
@@ -93,7 +93,7 @@ public struct NoteTools: ToolHandler {
         }
 
         if tool.name == ToolCatalog.statusName {
-            return ToolReply(format.status(store.availability(), binaryPath: Self.binaryPath), objects: [])
+            return ToolReply(format.status(store.availability(), binaryPath: Self.binaryPath, folders: folders), objects: [])
         }
 
         let state = store.availability()
@@ -531,7 +531,7 @@ public struct NoteTools: ToolHandler {
     private func saveAttachment(_ arguments: Arguments) async throws -> ToolReply {
         let id = try arguments.requiredString("id")
         let manager = FileManager.default
-        let requested = arguments.isGiven("file") ? try arguments.downloadsPath("file", in: downloads) : nil
+        let requested = arguments.isGiven("file") ? try arguments.chosenPath("file", in: folders) : nil
         if let requested {
             guard !manager.fileExists(atPath: requested) else { throw ToolError.fileExists(path: requested) }
             let parent = URL(fileURLWithPath: requested).deletingLastPathComponent().path
@@ -540,6 +540,7 @@ public struct NoteTools: ToolHandler {
                 throw ToolError.folderMissing(path: parent)
             }
         }
+        guard let destination = folders.destination else { throw ToolError.noFolderChosen }
         let attachment = try await store.attachment(id: id)
         concerning(object(attachment))
         try await lockedGuard(forAttachment: attachment, action: "saving its attachment")
@@ -547,7 +548,7 @@ public struct NoteTools: ToolHandler {
         if let requested {
             path = requested
         } else {
-            path = try DownloadsName.freePath(for: attachment.name ?? "attachment", in: downloads) {
+            path = try AttachmentFileName.freePath(for: attachment.name ?? "attachment", in: destination) {
                 manager.fileExists(atPath: $0)
             }
         }
@@ -564,7 +565,7 @@ public struct NoteTools: ToolHandler {
 
     private func createAttachment(_ arguments: Arguments) async throws -> ToolReply {
         let id = try arguments.requiredString("id")
-        let path = try arguments.downloadsPath("file", in: downloads)
+        let path = try arguments.chosenPath("file", in: folders)
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), !isDirectory.boolValue,
             FileManager.default.isReadableFile(atPath: path)

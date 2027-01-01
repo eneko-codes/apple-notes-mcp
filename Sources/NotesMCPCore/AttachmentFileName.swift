@@ -1,6 +1,6 @@
 import Foundation
 
-enum DownloadsName {
+enum AttachmentFileName {
     static let longestBytes = 200
     static let mostNumbers = 1000
 
