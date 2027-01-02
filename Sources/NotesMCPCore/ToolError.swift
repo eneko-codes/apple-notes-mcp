@@ -14,7 +14,8 @@ public enum ToolError: Error, Equatable {
     case fileExists(path: String)
     case fileMissing(path: String)
     case folderMissing(path: String)
-    case outsideDownloads(path: String)
+    case outsideChosenFolders(String)
+    case noFolderChosen
     case noFreeName(name: String)
     case notApplied(what: String)
     case nameMismatch(kind: String, expected: String, present: String)
@@ -92,11 +93,14 @@ public enum ToolError: Error, Equatable {
         case .folderMissing(let path):
             return "The folder '\(ToolStandard.echo(path))' does not exist."
 
-        case .outsideDownloads(let path):
-            return "'\(ToolStandard.echo(path))' is not in ~/Downloads, the only folder this server can hand to Notes. Copy the file there, or save there."
+        case .outsideChosenFolders(let refusal):
+            return refusal + " Notes can use only a file whose access this server can pass on, so nothing was sent to Notes."
+
+        case .noFolderChosen:
+            return ChosenFolders.noneChosen(prefix: "notes")
 
         case .noFreeName(let name):
-            return "Every numbered name of '\(ToolStandard.echo(name))' in ~/Downloads is taken. Pass file with a name that is free."
+            return "Every numbered name of '\(ToolStandard.echo(name))' in the chosen folder is taken. Pass file with a name that is free."
 
         case .notApplied(let what):
             return """

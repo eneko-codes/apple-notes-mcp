@@ -247,23 +247,33 @@ struct ToolContractTests {
     }
 
     private func scratchFolder() throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "notes-downloads-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "notes-files-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
     }
 
-    @Test("An attachment saved without a path goes into Downloads under its own name, numbered when that is taken")
+    @Test("An attachment saved without a path goes into the chosen folder under its own name, numbered when that is taken")
     func savedUnderItsOwnName() async throws {
         let store = Fixtures.stocked()
         let folder = try scratchFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let first = await call(ToolCatalog.saveAttachmentName, ["id": "a1"], store: store, downloads: folder)
+        let first = await call(ToolCatalog.saveAttachmentName, ["id": "a1"], store: store, folder: folder)
         #expect(!first.isError)
-        #expect(store.lastSavedPath == folder.appending(path: "map.png").path)
-        let second = await call(ToolCatalog.saveAttachmentName, ["id": "a1"], store: store, downloads: folder)
-        #expect(store.lastSavedPath == folder.appending(path: "map 2.png").path)
+        #expect(store.lastSavedPath == folder.resolvingSymlinksInPath().appending(path: "map.png").path)
+        let second = await call(ToolCatalog.saveAttachmentName, ["id": "a1"], store: store, folder: folder)
+        #expect(store.lastSavedPath == folder.resolvingSymlinksInPath().appending(path: "map 2.png").path)
         #expect(second.text.contains("map 2.png"))
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: "map.png").path))
+    }
+
+    @Test("With no folder chosen an attachment is not saved, nothing is asked of Notes, and the error and the status name the tool that chooses one")
+    func noFolderChosen() async {
+        let store = Fixtures.stocked()
+        let result = await call(ToolCatalog.saveAttachmentName, ["id": "a1"], store: store, folder: nil)
+        #expect(result.isError && result.text.contains("notes_choose_folder"))
+        #expect(store.calls.isEmpty && store.lastSavedPath == nil)
+        let status = await call(ToolCatalog.statusName, store: store, folder: nil)
+        #expect(status.text.contains("No folder is chosen yet") && status.text.contains("notes_choose_folder"))
     }
 
     @Test("A failure after the object was read names it, and one before it names nothing")
@@ -297,7 +307,7 @@ struct ToolContractTests {
         FileManager.default.createFile(atPath: file.path, contents: Data("invented".utf8))
         let store = Fixtures.stocked()
         let result = await call(
-            ToolCatalog.createAttachmentName, ["id": "n1", "file": .string(file.path)], store: store, downloads: folder)
+            ToolCatalog.createAttachmentName, ["id": "n1", "file": .string(file.path)], store: store, folder: folder)
         #expect(result.text.contains("Notes shows the attachment twice in the note, with one id."))
     }
 

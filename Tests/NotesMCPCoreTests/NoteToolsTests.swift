@@ -26,10 +26,10 @@ struct NoteToolsTests {
         (body[key] as? [[String: Any]])?.map { $0["id"] as? String } ?? []
     }
 
-    @Test("Every tool has a unique name, title and description, and the catalogue has twenty tools")
+    @Test("Every tool has a unique name, title and description, and the catalogue has twenty-one tools")
     func catalogueIsWellFormed() {
         let tools = ToolCatalog.all()
-        #expect(tools.count == 20)
+        #expect(tools.count == 21)
         #expect(Set(tools.map(\.name)).count == tools.count)
         for tool in tools {
             #expect(tool.description?.isEmpty == false, "\(tool.name)")
@@ -424,8 +424,8 @@ struct WriteCheckTests {
         #expect(store.calls.isEmpty)
     }
 
-    @Test("A file outside Downloads, reached directly, through .. or through a link, never gets to Notes")
-    func onlyDownloads() async throws {
+    @Test("A file outside the chosen folders, reached directly, through .. or through a link, never gets to Notes")
+    func onlyChosenFolders() async throws {
         let folder = URL(fileURLWithPath: absent())
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -437,12 +437,12 @@ struct WriteCheckTests {
         for path in ["/etc/hosts", folder.path + "/../../../../../../../../etc/hosts", link.path] {
             let result = await call(ToolCatalog.createAttachmentName, ["id": "n1", "file": .string(path)], store: store)
             #expect(result.isError, "\(path)")
-            #expect(result.text.contains("not in ~/Downloads"), "\(path)")
+            #expect(result.text.contains("outside the folders the person chose"), "\(path)")
         }
         for path in ["/usr/share/x.png", linkedFolder.appendingPathComponent("x.png").path, folder.path + "-other/../../x.png"] {
             let result = await call(ToolCatalog.saveAttachmentName, ["id": "a1", "file": .string(path)], store: store)
             #expect(result.isError, "\(path)")
-            #expect(result.text.contains("not in ~/Downloads"), "\(path)")
+            #expect(result.text.contains("outside the folders the person chose"), "\(path)")
         }
         #expect(store.calls.isEmpty)
     }

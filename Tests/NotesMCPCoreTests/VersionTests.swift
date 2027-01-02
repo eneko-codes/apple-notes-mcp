@@ -69,14 +69,14 @@ struct VersionTests {
         #expect(script.contains("NAME=\"\(NotesMCPServer.name)\""))
     }
 
-    @Test("The entitlements are the App Sandbox, Downloads, the log folder and Apple events to Notes alone")
+    @Test("The entitlements are the App Sandbox, the folders the person chooses, the log folder and Apple events to Notes alone")
     func entitlementsAreExact() throws {
         let data = try Data(contentsOf: Self.repositoryRoot.appending(path: "Resources/entitlements.plist"))
         let entitlements = try #require(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         #expect(Set(entitlements.keys) == [
             "com.apple.security.app-sandbox", "com.apple.security.automation.apple-events",
             "com.apple.security.temporary-exception.apple-events",
-            "com.apple.security.files.downloads.read-write",
+            "com.apple.security.files.user-selected.read-write", "com.apple.security.files.bookmarks.app-scope",
             "com.apple.security.temporary-exception.files.home-relative-path.read-write",
         ])
         #expect(entitlements["com.apple.security.temporary-exception.apple-events"] as? [String] == ["com.apple.Notes"])
