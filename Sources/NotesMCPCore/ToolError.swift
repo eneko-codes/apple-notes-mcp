@@ -147,14 +147,14 @@ public enum ToolError: Error, Equatable {
             return """
                 Notes answered '\(ToolStandard.echo(property))' with \(ToolStandard.echo(found)) where another type was expected, so the answer was refused instead of being guessed at.
 
-                Nothing was changed by this call.
+                A read changes nothing; if this followed a change, the change may have been made, so read the object again before repeating it.
                 """
 
         case .emptyIdentifier(let what):
             return """
                 Notes returned no \(ToolStandard.echo(what)) where one must exist, so the answer was refused instead of being shown with an empty value.
 
-                Nothing was changed by this call. Notes may be busy or the object may have gone: try again, or look with the list tools.
+                A read changes nothing; if this followed a change, the change may have been made, so read the object again before repeating it. Notes may be busy or the object may have gone: look with the list tools.
                 """
 
         case .madeWithoutIdentifier(let what):

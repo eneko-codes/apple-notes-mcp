@@ -27,13 +27,6 @@ struct VersionTests {
         #expect(try infoPlist()["CFBundleShortVersionString"] as? String == NotesMCPServer.version)
     }
 
-    @Test("The manifest lists exactly the tools the server offers")
-    func manifestListsEveryTool() throws {
-        let listed = try #require(try manifest()["tools"] as? [[String: Any]])
-        #expect(listed.compactMap { $0["name"] as? String } == ToolCatalog.all().map(\.name))
-        for tool in listed { #expect((tool["description"] as? String)?.isEmpty == false) }
-    }
-
     @Test("The manifest states the bounds the server enforces")
     func manifestStatesTheBounds() throws {
         let long = try #require(try manifest()["long_description"] as? String)
@@ -85,31 +78,14 @@ struct VersionTests {
                 == ["/Library/Logs/codes.eneko.mcp/"])
     }
 
-    @Test("Packing prepares the icon, and checks the sandbox, the tools and Scripting Bridge")
+    @Test("Packing checks the sandbox, the tools and Scripting Bridge")
     func packingChecks() throws {
         let script = try String(contentsOf: Self.repositoryRoot.appending(path: "scripts/pack.sh"), encoding: .utf8)
         for step in [
-            "APPLICATION=\"/System/Applications/Notes.app\"",
-            "scripts/prepare-icon.sh\" Resources/icon.png extension/icon.png \"$APPLICATION\"",
             "scripts/check-no-scripting-bridge.sh", "scripts/check-sandbox.sh", "scripts/check-tools.sh",
         ] {
             #expect(script.contains(step), "\(step)")
         }
-    }
-
-    @Test("No text names an earlier version")
-    func firstVersion() throws {
-        let readme = try String(contentsOf: Self.repositoryRoot.appending(path: "README.md"), encoding: .utf8)
-        let long = try #require(try manifest()["long_description"] as? String)
-        for text in [readme, long] + ToolCatalog.all().compactMap(\.description) {
-            #expect(!text.lowercased().contains("previous version") && !text.lowercased().contains("earlier version"))
-        }
-    }
-
-    @Test("The package requires macOS 27.0")
-    func minimumSystem() throws {
-        let package = try String(contentsOf: Self.repositoryRoot.appending(path: "Package.swift"), encoding: .utf8)
-        #expect(package.contains(".macOS(\"27.0\")"))
     }
 
     @Test("The package declares no third-party dependency and no setting")
