@@ -40,7 +40,7 @@ It controls Notes.app and no other application. The first call that sends Notes 
 
 It reaches only the folders you choose, in the macOS folder panel that `notes_choose_folder` opens; no folder is written into its code or its entitlements. A chosen folder is open to the server with everything inside it, for reading and for new files, so choose the narrowest one that holds what you need. The choice is kept in the server's own sandbox container as a security-scoped bookmark and holds after a restart. To withdraw every choice, delete `chosen-folders.plist` from `~/Library/Containers/codes.eneko.apple-notes-mcp/Data/Library/Application Support` and restart Claude.
 
-It uses them only to hand Notes a path: the server checks that a file exists and that Notes wrote one, and never reads or writes a note's attachment itself. An attachment saved without `file` goes into the folder chosen last. A call for a file outside the chosen folders (links and `..` resolved) is refused before an event is sent, and says to call `notes_choose_folder`, which opens the panel at that file's folder.
+It uses them only to hand Notes a path: the server checks that a file exists and that Notes wrote one, and never reads or writes a note's attachment itself. An attachment saved without `file` goes into the folder chosen last. A call for a file outside the chosen folders (links and `..` resolved) is refused before an event is sent, and says to call `notes_choose_folder`, which opens the panel at that file's folder. A Finder alias in such a path is followed to its original, which has to be in a chosen folder too, and the result says so.
 
 It cannot use the network. It runs inside the App Sandbox with the entitlements in `Resources/entitlements.plist`.
 

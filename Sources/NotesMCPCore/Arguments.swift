@@ -126,8 +126,18 @@ public final class Arguments {
         return URL(fileURLWithPath: path).standardizedFileURL.path
     }
 
-    public func chosenPath(_ name: String, in folders: ChosenFolders) throws -> String {
-        let path = try filePath(name)
+    private func followed(_ path: String, in folders: ChosenFolders, forNewFile: Bool) throws -> String {
+        do {
+            return try FinderAlias.following(path, includingLast: !forNewFile) { original in
+                FinderAlias.processCanRead(original) && folders.contains(URL(fileURLWithPath: original).resolvingSymlinksInPath().path)
+            }
+        } catch let problem as FinderAlias.Problem {
+            throw ToolError.aliasNotFollowed(problem)
+        }
+    }
+
+    public func chosenPath(_ name: String, in folders: ChosenFolders, forNewFile: Bool = false) throws -> String {
+        let path = try followed(try filePath(name), in: folders, forNewFile: forNewFile)
         let file = URL(fileURLWithPath: path)
         let folder = file.deletingLastPathComponent().resolvingSymlinksInPath()
         let resolved = folder.appendingPathComponent(file.lastPathComponent).resolvingSymlinksInPath().path

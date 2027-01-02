@@ -27,6 +27,7 @@ public enum ToolError: Error, Equatable {
     case madeWithoutIdentifier(what: String)
     case changedWhileReading
     case storeFailure(String)
+    case aliasNotFollowed(FinderAlias.Problem)
     case timedOut(seconds: Int, readOnly: Bool)
 
     static let detailWidth = 300
@@ -169,6 +170,9 @@ public enum ToolError: Error, Equatable {
 
                 Nothing was changed by this call. Try again.
                 """
+
+        case .aliasNotFollowed(let problem):
+            return FinderAlias.explanation(of: problem, chooser: "notes" + ChosenFolders.toolSuffix)
 
         case .storeFailure(let detail):
             return "Notes returned an error: \(Self.clipped(detail))"
