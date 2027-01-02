@@ -50,7 +50,7 @@ Every call is logged, reads included, to `~/Library/Logs/codes.eneko.mcp/apple-n
 
 ## Install and build
 
-Requirements: macOS 27.0 or later, Swift 6.0 or later (Xcode 27 ships it) and a code signing identity.
+Requirements: macOS 27.3 or later, Swift 6.0 or later (Xcode 27 ships it) and a code signing identity.
 
 Run `./scripts/pack.sh` from the repository folder. It checks that Scripting Bridge is not used, builds the release binary for Apple silicon, takes the icon from the Notes.app installed on this Mac (the icon is never committed), signs the binary with the entitlements, checks the sandbox and the tools, and writes `dist/apple-notes-mcp.mcpb`. Set `MCPB_SIGN_IDENTITY` to the name or hash of your Developer ID Application certificate; unset, it signs ad hoc and macOS asks for permission again after every rebuild. Then open `dist/apple-notes-mcp.mcpb` with Claude Desktop.
 
@@ -65,7 +65,7 @@ The tests run against an in-memory fake of Notes' replies and need no permission
 
 ## Known limits
 
-- **Seen working against Notes on macOS 27.3 with invented notes:** creating a folder at the top of an account and inside another folder, creating a note, searching by text ignoring case, listing the folders inside a folder, refusing a wrong `expected_name`, replacing a body, attaching a file, listing and saving an attachment to the Downloads folder, when the server held a fixed access to it, moving a note, renaming and deleting a folder, and reading the application's selection.
+- **Seen working against Notes on macOS 27.3 with invented notes:** creating a folder at the top of an account and inside another folder, creating a note, searching by text ignoring case, listing the folders inside a folder, refusing a wrong `expected_name`, replacing a body, attaching a file, listing and saving an attachment (with fixed access to a folder, not one chosen in the panel), moving a note, renaming and deleting a folder, and reading the application's selection.
 - **Not run against Notes yet:** `notes_set_default`, `notes_show`, writing a note's name, deleting a note or an attachment, password-protected and shared notes, how Notes answers a `whose` that matches nothing, whether Notes accepts `save` with the native format, and what Notes does with a URL that is not a note URL.
 - **A folder cannot be moved from here.** There is no tool for it: moving a folder by an Apple event removes it from the sidebar, and the notes in it are still shown under All iCloud but no script finds them any more, even after Notes is reopened.
 - **An attachment is shown twice.** An attachment added with `notes_create_attachment` appears twice in the note on screen, with one id, and the note's plain text holds two object characters for it. The server keeps one row per id.

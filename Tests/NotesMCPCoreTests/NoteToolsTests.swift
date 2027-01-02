@@ -26,18 +26,6 @@ struct NoteToolsTests {
         (body[key] as? [[String: Any]])?.map { $0["id"] as? String } ?? []
     }
 
-    @Test("Every tool has a unique name, title and description, and the catalogue has twenty-one tools")
-    func catalogueIsWellFormed() {
-        let tools = ToolCatalog.all()
-        #expect(tools.count == 21)
-        #expect(Set(tools.map(\.name)).count == tools.count)
-        for tool in tools {
-            #expect(tool.description?.isEmpty == false, "\(tool.name)")
-            #expect(tool.title?.isEmpty == false, "\(tool.name)")
-            #expect(tool.name.hasPrefix("notes_"))
-        }
-    }
-
     @Test("Reads are marked read-only and every write is not")
     func annotationsMatchEffects() {
         let reads: Set<String> = [

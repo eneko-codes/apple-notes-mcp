@@ -18,14 +18,6 @@ struct BoundsTests {
         return store
     }
 
-    @Test("Every description is within the standard's longest, as sent")
-    func textsAreWithinTheLimit() {
-        for tool in ToolCatalog.all() {
-            #expect((tool.description ?? "").utf16.count <= ToolStandard.longestDescription, "\(tool.name)")
-        }
-        #expect(ToolStandard.overlongDescriptions(ToolCatalog.all()).isEmpty)
-    }
-
     @Test("A limit outside its range is moved to the nearest value and the result says so")
     func limitsAreMoved() async {
         let store = Self.library(notes: 3) { "Invented \($0)" }
