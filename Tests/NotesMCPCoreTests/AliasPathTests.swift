@@ -9,7 +9,7 @@ struct AliasPathTests {
 
     init() throws {
         home = FileManager.default.temporaryDirectory.appendingPathComponent("home-\(UUID().uuidString)")
-        for folder in ["Downloads", "Elsewhere"] {
+        for folder in ["Chosen", "Elsewhere"] {
             try FileManager.default.createDirectory(
                 at: home.appendingPathComponent(folder), withIntermediateDirectories: true)
         }
@@ -22,7 +22,7 @@ struct AliasPathTests {
     }
 
     private func attaching(_ name: String, to store: FakeNoteStore) async -> ToolOutput {
-        let tools = NoteTools(store: store, downloads: home.appendingPathComponent("Downloads"))
+        let tools = NoteTools(store: store, folders: ChosenFolders(paths: [home.appendingPathComponent("Chosen").resolvingSymlinksInPath().path], canWrite: true))
         return await tools.handle(
             ToolCall(
                 name: "notes_create_attachment",
@@ -32,19 +32,19 @@ struct AliasPathTests {
     @Test("An alias is followed to its original, and the result says so")
     func followsToTheOriginal() async throws {
         defer { try? FileManager.default.removeItem(at: home) }
-        try alias("Downloads/Map alias", of: "Downloads/Map.png")
+        try alias("Chosen/Map alias", of: "Chosen/Map.png")
         let store = Fixtures.stocked()
-        let output = await attaching("Downloads/Map alias", to: store)
+        let output = await attaching("Chosen/Map alias", to: store)
         #expect(!output.isError && output.text.contains("is a Finder alias of"), "\(output.text)")
         #expect(store.attachmentList.last?.name == "Map.png", "\(store.attachmentList)")
     }
 
-    @Test("An original outside Downloads is refused without its path")
+    @Test("An original outside the chosen folders is refused without its path")
     func refusesAnOriginalOutside() async throws {
         defer { try? FileManager.default.removeItem(at: home) }
-        try alias("Downloads/Map alias", of: "Elsewhere/Hidden.png")
+        try alias("Chosen/Map alias", of: "Elsewhere/Hidden.png")
         let store = Fixtures.stocked()
-        let output = await attaching("Downloads/Map alias", to: store)
+        let output = await attaching("Chosen/Map alias", to: store)
         #expect(output.isError && output.text.contains("this server cannot read"), "\(output.text)")
         #expect(!output.text.contains("Elsewhere") && !output.text.contains("Hidden"))
         #expect(!store.calls.contains("createAttachment"))

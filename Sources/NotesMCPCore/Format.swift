@@ -118,7 +118,7 @@ public struct Format: Sendable {
             notices, Self.json(["done": .string(done), "result": .object(fields)]))
     }
 
-    func status(_ state: NotesAvailability, binaryPath: String) -> String {
+    func status(_ state: NotesAvailability, binaryPath: String, folders: ChosenFolders = .shared) -> String {
         let application: String
         let automation: String
         switch state {
@@ -134,6 +134,7 @@ public struct Format: Sendable {
             "time_limit_seconds": .int(Int(Configuration.callTimeout.components.seconds)),
             "default_max_characters": .int(Configuration.textLimit),
             "default_search_limit": .int(Configuration.searchLimit),
+            "folders": .string(folders.summary + " notes_choose_folder lets the person choose one."),
         ]
         if state != .ready { fields["help"] = .string(ToolError.availabilityMessage(state)) }
         return Self.json(.object(fields))

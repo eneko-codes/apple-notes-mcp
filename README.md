@@ -10,7 +10,8 @@ Not affiliated with or endorsed by Apple Inc.
 
 | Tool | What it does |
 |---|---|
-| `notes_status` | Check whether Notes is running and whether this server may control it. |
+| `notes_status` | Check whether Notes is running, whether this server may control it, and the chosen folders. |
+| `notes_choose_folder` | Opens the macOS folder panel, where the person picks the folders this server may use. |
 | `notes_get_application` | Read the notes selected in the Notes window and the application's default account. |
 | `notes_set_default` | Set the default account of Notes, or the default folder of an account. |
 | `notes_list_accounts` | List the Notes accounts. |
@@ -37,7 +38,11 @@ Each tool is its own permission switch in Claude, so reading, writing and deleti
 
 It controls Notes.app and no other application. The first call that sends Notes an Apple event makes macOS ask "apple-notes-mcp wants to control Notes"; the grant is kept under System Settings → Privacy & Security → Automation. `notes_status` reports the state without sending an event and without asking.
 
-It reads and writes `~/Downloads` and no other folder of yours, and only to hand Notes a path: the server checks that a file exists and that Notes wrote one, and never reads or writes a note's attachment itself. A Finder alias in such a path is followed to its original, which has to be in `~/Downloads` too, and the result says so. It cannot use the network. It runs inside the App Sandbox with the entitlements in `Resources/entitlements.plist`.
+It reaches only the folders you choose, in the macOS folder panel that `notes_choose_folder` opens; no folder is written into its code or its entitlements. A chosen folder is open to the server with everything inside it, for reading and for new files, so choose the narrowest one that holds what you need. The choice is kept in the server's own sandbox container as a security-scoped bookmark and holds after a restart. To withdraw every choice, delete `chosen-folders.plist` from `~/Library/Containers/codes.eneko.apple-notes-mcp/Data/Library/Application Support` and restart Claude.
+
+It uses them only to hand Notes a path: the server checks that a file exists and that Notes wrote one, and never reads or writes a note's attachment itself. An attachment saved without `file` goes into the folder chosen last. A call for a file outside the chosen folders (links and `..` resolved) is refused before an event is sent, and says to call `notes_choose_folder`, which opens the panel at that file's folder. A Finder alias in such a path is followed to its original, which has to be in a chosen folder too, and the result says so.
+
+It cannot use the network. It runs inside the App Sandbox with the entitlements in `Resources/entitlements.plist`.
 
 ## Log
 
@@ -60,15 +65,15 @@ The tests run against an in-memory fake of Notes' replies and need no permission
 
 ## Known limits
 
-- **Seen working against Notes on macOS 27.3 with invented notes:** creating a folder at the top of an account and inside another folder, creating a note, searching by text ignoring case, listing the folders inside a folder, refusing a wrong `expected_name`, replacing a body, attaching a file, listing and saving an attachment to `~/Downloads`, moving a note, renaming and deleting a folder, and reading the application's selection.
+- **Seen working against Notes on macOS 27.3 with invented notes:** creating a folder at the top of an account and inside another folder, creating a note, searching by text ignoring case, listing the folders inside a folder, refusing a wrong `expected_name`, replacing a body, attaching a file, listing and saving an attachment to the Downloads folder, when the server held a fixed access to it, moving a note, renaming and deleting a folder, and reading the application's selection.
 - **Not run against Notes yet:** `notes_set_default`, `notes_show`, writing a note's name, deleting a note or an attachment, password-protected and shared notes, how Notes answers a `whose` that matches nothing, whether Notes accepts `save` with the native format, and what Notes does with a URL that is not a note URL.
 - **A folder cannot be moved from here.** There is no tool for it: moving a folder by an Apple event removes it from the sidebar, and the notes in it are still shown under All iCloud but no script finds them any more, even after Notes is reopened.
 - **An attachment is shown twice.** An attachment added with `notes_create_attachment` appears twice in the note on screen, with one id, and the note's plain text holds two object characters for it. The server keeps one row per id.
 - **A folder name that is taken** is refused by Notes (error -10000, Duplicate folder name), and the tool says so.
 - **A folder whose name cannot be read** is left out of `notes_list_folders` and counted in the notice, and the other folders are listed.
-- **Facts measured with invented notes**, which the code and the fake rely on: reading a property of a property in one specifier (`id of container of note`) fails with -1728, so the object is read first and its properties after; an attachment is deleted through its note, because deleting it through the application fails with -10000; Notes lists an attachment of a note twice; `duplicate` is refused with -1717 "Notes can not be copied", so there is no tool for it; and a file outside `~/Downloads` that Notes cannot read becomes an empty attachment, so only `~/Downloads` is handed over.
+- **Facts measured with invented notes**, which the code and the fake rely on: reading a property of a property in one specifier (`id of container of note`) fails with -1728, so the object is read first and its properties after; an attachment is deleted through its note, because deleting it through the application fails with -10000; Notes lists an attachment of a note twice; `duplicate` is refused with -1717 "Notes can not be copied", so there is no tool for it; and a file whose access this server cannot pass on becomes an empty attachment, so only a file in a chosen folder is handed over.
 - **Text is matched by Notes, which ignores case but not accents:** `CANCIÓN` finds `canción` and `CANCION` does not.
-- **Attachments go through `~/Downloads` only.** A file is never overwritten.
+- **Attachments go through the chosen folders only.** A file is never overwritten. Attaching from and saving to a folder chosen in the panel was not run against Notes.
 - **Searches can be slow.** Notes evaluates the filter over its whole library; a call is abandoned after 120 seconds. Narrow with `container_id` or a date range. `container_id` covers the notes directly in that account or folder.
 - **Order.** Accounts, folders, attachments and selected notes come in the order Notes gives them. Notes come most recently modified first, then by id.
 - **`notes_get` returns plain text by default.** The same note as HTML is several times larger.

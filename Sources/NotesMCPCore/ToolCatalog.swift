@@ -45,6 +45,7 @@ public enum ToolCatalog {
 
     public static func all() -> [Tool] {
         [
+            ChosenFolders.tool(prefix: "notes"),
             status, application, setDefault, accounts, folders, createFolder, renameFolder,
             deleteFolder, search, get, create, rename, replaceBody, move, delete, attachments,
             saveAttachment, createAttachment, deleteAttachment, show,
@@ -125,7 +126,7 @@ public enum ToolCatalog {
     static let status = Tool(
         name: statusName,
         title: "Notes availability and settings",
-        description: "Check whether Notes is running and whether this server may control it.",
+        description: "Check whether Notes is running, whether this server may control it, and the chosen folders.",
         inputSchema: object(properties: [:]),
         annotations: readOnly, effect: .read, on: "Notes application")
 
@@ -327,7 +328,7 @@ public enum ToolCatalog {
             properties: [
                 "id": attachmentID,
                 "file": string(
-                    "Path of the new file, in ~/Downloads or a folder inside it."),
+                    "Path of the new file, in a chosen folder; omitted, it goes into the folder chosen last."),
             ],
             required: ["id"]),
         annotations: additive, effect: .create, on: "attachment file")
@@ -339,7 +340,7 @@ public enum ToolCatalog {
         inputSchema: object(
             properties: [
                 "id": noteID,
-                "file": string("Path of the file, in ~/Downloads or a folder inside it."),
+                "file": string("Path of the file, in a chosen folder."),
             ],
             required: ["id", "file"]),
         annotations: additive, effect: .create, on: "attachment")

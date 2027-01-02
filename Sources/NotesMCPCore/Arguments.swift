@@ -126,25 +126,23 @@ public final class Arguments {
         return URL(fileURLWithPath: path).standardizedFileURL.path
     }
 
-    private func followed(_ path: String, in downloads: URL, forNewFile: Bool) throws -> String {
-        let root = downloads.resolvingSymlinksInPath().path
+    private func followed(_ path: String, in folders: ChosenFolders, forNewFile: Bool) throws -> String {
         do {
             return try FinderAlias.following(path, includingLast: !forNewFile) { original in
-                let file = URL(fileURLWithPath: original).resolvingSymlinksInPath().path
-                return FinderAlias.processCanRead(original) && (file == root || file.hasPrefix(root + "/"))
+                FinderAlias.processCanRead(original) && folders.contains(URL(fileURLWithPath: original).resolvingSymlinksInPath().path)
             }
         } catch let problem as FinderAlias.Problem {
             throw ToolError.aliasNotFollowed(problem)
         }
     }
 
-    public func downloadsPath(_ name: String, in downloads: URL, forNewFile: Bool = false) throws -> String {
-        let path = try followed(try filePath(name), in: downloads, forNewFile: forNewFile)
+    public func chosenPath(_ name: String, in folders: ChosenFolders, forNewFile: Bool = false) throws -> String {
+        let path = try followed(try filePath(name), in: folders, forNewFile: forNewFile)
         let file = URL(fileURLWithPath: path)
         let folder = file.deletingLastPathComponent().resolvingSymlinksInPath()
         let resolved = folder.appendingPathComponent(file.lastPathComponent).resolvingSymlinksInPath().path
-        guard resolved.hasPrefix(downloads.resolvingSymlinksInPath().path + "/") else {
-            throw ToolError.outsideDownloads(path: path)
+        guard folders.contains(resolved) else {
+            throw ToolError.outsideChosenFolders(folders.refusal(path: resolved, prefix: "notes"))
         }
         return path
     }
